@@ -4,8 +4,10 @@ import path from "node:path";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
 import makeWASocket, {
+  Browsers,
   DisconnectReason,
   downloadMediaMessage,
+  fetchLatestBaileysVersion,
   useMultiFileAuthState,
 } from "@whiskeysockets/baileys";
 import { processHomeworkPipeline } from "./pipeline.js";
@@ -18,9 +20,12 @@ const AUTH_DIR = path.resolve("auth_info");
  */
 async function startQrClient() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+  const { version } = await fetchLatestBaileysVersion();
 
   const sock = makeWASocket({
+    version,
     auth: state,
+    browser: Browsers.windows("Chrome"),
     logger: pino({ level: "silent" }),
   });
 
@@ -36,9 +41,10 @@ async function startQrClient() {
     }
     if (connection === "close") {
       const code = lastDisconnect?.error?.output?.statusCode;
+      const reason = lastDisconnect?.error?.message || "unknown";
       if (code !== DisconnectReason.loggedOut) {
-        console.log("[Option A] Reconnecting...");
-        startQrClient();
+        console.log(`[Option A] Reconnecting in 3s (${code || reason})...`);
+        setTimeout(() => startQrClient(), 3000);
       } else {
         console.log("[Option A] Logged out. Delete auth_info/ and restart to scan again.");
       }
