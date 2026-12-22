@@ -1,0 +1,131 @@
+import "dotenv/config";
+import fs from "node:fs/promises";
+import path from "node:path";
+import pino from "pino";
+import qrcode from "qrcode-terminal";
+import makeWASocket, {
+  DisconnectReason,
+  downloadMediaMessage,
+  useMultiFileAuthState,
+} from "@whiskeysockets/baileys";
+import { processHomeworkPipeline } from "./pipeline.js";
+
+const AUTH_DIR = path.resolve("auth_info");
+
+/**
+ * Option A: Local QR-Scan WhatsApp listener using Baileys.
+ * Reads 1-to-1 DM homework (Text, Image, PDF) and replies with the solved A4 sheet.
+ */
+async function startQrClient() {
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+
+  const sock = makeWASocket({
+    auth: state,
+    logger: pino({ level: "silent" }),
+  });
+
+  sock.ev.on("creds.update", saveCreds);
+
+  sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
+    if (qr) {
+      console.log("\n[Option A] Scan this QR code in WhatsApp -> Linked Devices:\n");
+      qrcode.generate(qr, { small: true });
+    }
+    if (connection === "open") {
+      console.log("[Option A] WhatsApp QR Client connected! Waiting for 1-to-1 DM homework...");
+    }
+    if (connection === "close") {
+      const code = lastDisconnect?.error?.output?.statusCode;
+      if (code !== DisconnectReason.loggedOut) {
+        console.log("[Option A] Reconnecting...");
+        startQrClient();
+      } else {
+        console.log("[Option A] Logged out. Delete auth_info/ and restart to scan again.");
+      }
+    }
+  });
+
+  sock.ev.on("messages.upsert", async ({ messages, type }) => {
+    if (type !== "notify") return;
+
+    for (const msg of messages) {
+      if (!msg.message || msg.key.fromMe) continue;
+      const jid = msg.key.remoteJid || "";
+      // Only handle 1-to-1 DMs (ignore groups @g.us and status broadcasts)
+      if (!jid.endsWith("@s.whatsapp.net")) continue;
+
+      handleBaileysMessage(sock, msg).catch((err) => {
+        console.error(`[Option A] Failed for ${jid}:`, err);
+      });
+    }
+  });
+}
+
+async function handleBaileysMessage(sock, msg) {
+  const jid = msg.key.remoteJid;
+  const sender = jid.replace("@s.whatsapp.net", "");
+  const m = msg.message;
+
+  const textBody = m.conversation || m.extendedTextMessage?.text || "";
+  const imageMsg = m.imageMessage;
+  const docMsg = m.documentMessage;
+
+  if (!textBody && !imageMsg && !docMsg) return;
+
+  const jobDir = path.resolve("inbox", sender, String(Date.now()));
+  await fs.mkdir(jobDir, { recursive: true });
+
+  let inputPayload = { type: "text", text: textBody, filePath: null, mimeType: "" };
+
+  if (imageMsg) {
+    const buffer = await downloadMediaMessage(msg, "buffer", {});
+    const mime = imageMsg.mimetype || "image/jpeg";
+    const ext = mime.split("/")[1] || "jpg";
+    const filePath = path.join(jobDir, `homework.${ext}`);
+    await fs.writeFile(filePath, buffer);
+    inputPayload = {
+      type: "image",
+      text: imageMsg.caption || "",
+      filePath,
+      mimeType: mime,
+    };
+  } else if (docMsg) {
+    const mime = docMsg.mimetype || "";
+    if (mime !== "application/pdf") {
+      await sock.sendMessage(jid, {
+        text: "Abhi sirf PDF documents aur Images supported hain. Kripya homework PDF ya photo bhejein.",
+      });
+      return;
+    }
+    const buffer = await downloadMediaMessage(msg, "buffer", {});
+    const filePath = path.join(jobDir, "homework.pdf");
+    await fs.writeFile(filePath, buffer);
+    inputPayload = {
+      type: "document",
+      text: docMsg.caption || "",
+      filePath,
+      mimeType: "application/pdf",
+    };
+  }
+
+  await processHomeworkPipeline({
+    sender,
+    inputPayload,
+    sendText: (text) => sock.sendMessage(jid, { text }),
+    sendDocument: async (filePath, title) => {
+      const fileName = path.basename(filePath);
+      const isPdf = fileName.endsWith(".pdf");
+      const data = await fs.readFile(filePath);
+      await sock.sendMessage(jid, {
+        document: data,
+        mimetype: isPdf ? "application/pdf" : "text/html",
+        fileName: isPdf ? `${title}.pdf` : fileName,
+      });
+    },
+  });
+}
+
+startQrClient().catch((err) => {
+  console.error("[Option A] Fatal error:", err);
+  process.exit(1);
+});

@@ -8,30 +8,23 @@ import {
   markMessageAsRead,
   sendTextMessage,
 } from "./whatsapp.js";
-import { solveHomework } from "./solver.js";
-import { generateSolutionPdf } from "./pdf.js";
-import { uploadPdfToDrive } from "./drive.js";
+import { processHomeworkPipeline } from "./pipeline.js";
 
 const app = express();
 app.use(express.json({ limit: "10mb" }));
 
 const PORT = Number(process.env.PORT || 3030);
 const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN || "nextsem_hw_verify_2026";
-
-// Deduplicate Meta webhook retries for the same message ID
 const processedMessageIds = new Set();
 
 app.get("/", (_req, res) => {
   res.json({
-    service: "WhatsApp-hw (NextSem Cloud API)",
+    service: "WhatsApp-hw (Option B: Meta Cloud API)",
     status: "ok",
     webhookPath: "/webhook",
   });
 });
 
-/**
- * Meta Webhook Verification (GET /webhook).
- */
 app.get("/webhook", (req, res) => {
   const mode = req.query["hub.mode"];
   const token = req.query["hub.verify_token"];
@@ -45,10 +38,6 @@ app.get("/webhook", (req, res) => {
   return res.sendStatus(403);
 });
 
-/**
- * Incoming WhatsApp 1-to-1 DM Receiver (POST /webhook).
- * Responds 200 OK immediately to prevent Meta retries, then processes asynchronously.
- */
 app.post("/webhook", (req, res) => {
   res.sendStatus(200);
 
@@ -64,24 +53,19 @@ app.post("/webhook", (req, res) => {
           processedMessageIds.delete(oldest);
         }
 
-        handleIncomingMessage(message).catch((err) => {
-          console.error(`[Homework] Failed for ${message.from}:`, err);
+        handleCloudMessage(message).catch((err) => {
+          console.error(`[CloudAPI] Failed for ${message.from}:`, err);
         });
       }
     }
   }
 });
 
-/**
- * Processes a single incoming 1-to-1 homework message (text, image, or PDF).
- * @param {object} message - Meta WhatsApp webhook message object.
- */
-async function handleIncomingMessage(message) {
+async function handleCloudMessage(message) {
   const sender = message.from;
   const msgType = message.type;
-  const supported = ["text", "image", "document"];
 
-  if (!supported.includes(msgType)) {
+  if (!["text", "image", "document"].includes(msgType)) {
     await sendTextMessage(
       sender,
       "Namaste! Kripya apna homework Text, Photo (Image), ya PDF format me bhejein."
@@ -99,8 +83,7 @@ async function handleIncomingMessage(message) {
   if (msgType === "text") {
     inputPayload.text = message.text?.body || "";
   } else if (msgType === "image") {
-    const mediaId = message.image?.id;
-    const mediaInfo = await getMediaUrl(mediaId);
+    const mediaInfo = await getMediaUrl(message.image?.id);
     const ext = mediaInfo.mime_type?.split("/")[1] || "jpg";
     const filePath = path.join(jobDir, `homework.${ext}`);
     await downloadMedia(mediaInfo.url, filePath);
@@ -130,36 +113,13 @@ async function handleIncomingMessage(message) {
     };
   }
 
-  await sendTextMessage(
+  await processHomeworkPipeline({
     sender,
-    "Homework mil gaya hai! NextSem Academy isko solve karke A4 Solution Sheet taiyaar kar raha hai..."
-  );
-
-  const solved = await solveHomework(inputPayload);
-  const { pdfPath, htmlPath } = await generateSolutionPdf({
-    sender,
-    solved,
-    outputDir: path.resolve("output", sender),
+    inputPayload,
+    sendText: (text) => sendTextMessage(sender, text),
   });
-
-  const driveLink = await uploadPdfToDrive(pdfPath);
-
-  const replyLines = [
-    `*NextSem Academy — Homework Solution Ready*`,
-    `Subject: ${solved.subject || "General"}`,
-    ``,
-    solved.summary || "Saare questions step-by-step solve kar diye gaye hain.",
-  ];
-
-  if (driveLink) {
-    replyLines.push("", `A4 Solution PDF Link: ${driveLink}`);
-  } else {
-    replyLines.push("", `Solution file saved locally: ${path.basename(pdfPath || htmlPath)}`);
-  }
-
-  await sendTextMessage(sender, replyLines.join("\n"));
 }
 
 app.listen(PORT, () => {
-  console.log(`[WhatsApp-hw] Cloud API server listening on http://localhost:${PORT}`);
+  console.log(`[WhatsApp-hw] Option B (Cloud API) listening on http://localhost:${PORT}`);
 });

@@ -1,22 +1,22 @@
 # WhatsApp-hw (NextSem 1-to-1 DM Homework Automation)
 
-Automated pipeline using **Official Meta WhatsApp Cloud API** to receive 1-to-1 student/parent homework (Text, Image, or PDF), solve it via Gemini Vision/Text API, render an **A4 Printable Solution Sheet** (Rule #25), and publish via Google Drive (`worksheet.nextsem@gmail.com`) + WhatsApp reply.
+Automated pipeline supporting **both** WhatsApp connection modes:
+- **Option A (`npm run qr`)** — Instant local QR-scan client (`@whiskeysockets/baileys`) for 1-to-1 DM homework (works immediately without Meta Business Verification).
+- **Option B (`npm run start`)** — Official Meta WhatsApp Cloud API webhook server (`src/server.js`).
 
-## Files
-- `src/server.js` — Express webhook server (`GET /webhook` verify, `POST /webhook` 1-to-1 DM receiver).
-- `src/whatsapp.js` — Meta Graph API (`v21.0`) client for media download & 1-to-1 replies.
-- `src/solver.js` — Gemini Vision/Text homework extractor & step-by-step solver.
-- `src/pdf.js` — A4 Portrait (`16mm` left spiral margin) HTML + Playwright PDF generator.
-- `src/drive.js` — Google Drive upload hook (`worksheet.nextsem@gmail.com`, Rule #9 & #14).
+Both options share the exact same solving & publishing pipeline (`src/pipeline.js` -> `src/solver.js` -> `src/pdf.js` -> `src/drive.js`).
 
-## Quick Start
-1. Copy `.env.example` to `.env` and fill `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, and `GEMINI_API_KEY`.
+## Setup
+1. Copy `.env.example` to `.env` and fill `GEMINI_API_KEY` (required for both Option A & Option B) plus Meta keys (for Option B).
 2. Install dependencies:
    ```bash
-   npm install
+   npm install --omit=dev
    ```
-3. Run locally:
+3. **Run Option A (QR Scan):**
+   ```bash
+   npm run qr
+   ```
+4. **Run Option B (Official Meta Cloud API):**
    ```bash
    npm run dev
    ```
-4. Expose port `3030` with `ngrok http 3030` (or deploy to Vercel/Cloud) and paste `<public-url>/webhook` in Meta Developer Dashboard -> WhatsApp -> Configuration -> Webhook.
