@@ -55,10 +55,22 @@ async function startQrClient() {
     if (type !== "notify") return;
 
     for (const msg of messages) {
-      if (!msg.message || msg.key.fromMe) continue;
+      if (!msg.message) continue;
       const jid = msg.key.remoteJid || "";
       // Only handle 1-to-1 DMs (ignore groups @g.us and status broadcasts)
       if (!jid.endsWith("@s.whatsapp.net")) continue;
+
+      // Allow self-testing ("Message Yourself") only when prefixed with #hw
+      const m = msg.message;
+      const rawText =
+        m.conversation ||
+        m.extendedTextMessage?.text ||
+        m.imageMessage?.caption ||
+        m.documentMessage?.caption ||
+        "";
+      if (msg.key.fromMe && !rawText.trim().toLowerCase().startsWith("#hw")) {
+        continue;
+      }
 
       handleBaileysMessage(sock, msg).catch((err) => {
         console.error(`[Option A] Failed for ${jid}:`, err);
