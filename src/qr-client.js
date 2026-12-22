@@ -62,29 +62,37 @@ async function startQrClient() {
         jid.endsWith("@s.whatsapp.net") || jid.endsWith("@lid");
       if (!isDirectChat) continue;
 
-      // Allow self-testing ("Message Yourself") only when prefixed with #hw
-      const m = msg.message;
+      const m = unwrapMessage(msg.message);
       const rawText =
         m.conversation ||
         m.extendedTextMessage?.text ||
         m.imageMessage?.caption ||
         m.documentMessage?.caption ||
         "";
+
       if (msg.key.fromMe && !rawText.trim().toLowerCase().startsWith("#hw")) {
         continue;
       }
 
-      handleBaileysMessage(sock, msg).catch((err) => {
+      handleBaileysMessage(sock, msg, m).catch((err) => {
         console.error(`[Option A] Failed for ${jid}:`, err);
       });
     }
   });
 }
 
-async function handleBaileysMessage(sock, msg) {
+function unwrapMessage(message) {
+  return (
+    message?.ephemeralMessage?.message ||
+    message?.viewOnceMessage?.message ||
+    message?.viewOnceMessageV2?.message ||
+    message
+  );
+}
+
+async function handleBaileysMessage(sock, msg, m) {
   const jid = msg.key.remoteJid;
   const sender = jid.replace(/@(s\.whatsapp\.net|lid)$/, "");
-  const m = msg.message;
   console.log(`[Option A] Processing DM from ${sender} (fromMe=${Boolean(msg.key.fromMe)})`);
 
   const textBody = m.conversation || m.extendedTextMessage?.text || "";
