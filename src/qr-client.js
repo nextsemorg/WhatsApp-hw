@@ -129,6 +129,9 @@ async function handleBaileysMessage(sock, msg) {
     };
   }
 
+  const adminPhone = (process.env.ADMIN_WHATSAPP_PHONE || "").replace(/\D/g, "");
+  const adminJid = adminPhone ? `${adminPhone}@s.whatsapp.net` : null;
+
   await processHomeworkPipeline({
     sender,
     inputPayload,
@@ -143,6 +146,10 @@ async function handleBaileysMessage(sock, msg) {
         fileName: isPdf ? `${title}.pdf` : fileName,
       });
     },
+    notifyAdmin:
+      adminJid && adminJid !== jid
+        ? (text) => sock.sendMessage(adminJid, { text })
+        : undefined,
   });
 }
 

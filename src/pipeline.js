@@ -12,9 +12,10 @@ export async function processHomeworkPipeline({
   inputPayload,
   sendText,
   sendDocument,
+  notifyAdmin,
 }) {
   await sendText(
-    "Homework mil gaya hai! NextSem Academy isko solve karke A4 Solution Sheet taiyaar kar raha hai..."
+    "Homework mil gaya hai! NextSem Academy isko solve karke A4 Worksheet PDF taiyaar kar raha hai..."
   );
 
   const solved = await solveHomework(inputPayload);
@@ -34,15 +35,22 @@ export async function processHomeworkPipeline({
   ];
 
   if (driveLink) {
-    replyLines.push("", `A4 Solution PDF Link: ${driveLink}`);
+    replyLines.push("", `Google Drive PDF Link: ${driveLink}`);
   } else {
-    replyLines.push("", `Solution file saved: ${path.basename(pdfPath || htmlPath)}`);
+    replyLines.push("", `Solution file: ${path.basename(pdfPath || htmlPath)}`);
   }
 
-  await sendText(replyLines.join("\n"));
+  const summaryText = replyLines.join("\n");
+  await sendText(summaryText);
 
   const attachmentPath = pdfPath || htmlPath;
   if (sendDocument && attachmentPath) {
     await sendDocument(attachmentPath, solved.title || "NextSem-Solution");
+  }
+
+  if (notifyAdmin && driveLink) {
+    await notifyAdmin(
+      `*Homework PDF Saved to Drive*\nFrom: ${sender}\nSubject: ${solved.subject || "General"}\nLink: ${driveLink}`
+    );
   }
 }
