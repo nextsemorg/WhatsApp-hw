@@ -11,4 +11,6 @@ output/
 *.png
 *.jpg
 *.jpeg
+!docs/screenshots/*.png
+!docs/screenshots/*.jpg
 *.log
