@@ -43,7 +43,7 @@ export async function uploadPdfToDrive(pdfPath) {
     return null;
   }
 
-  const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID || "1YEr6b6qGpaRpYBgdItVr1VHmrOFWVgAq";
+  const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID || "1f93IwrSrN2geQFw-JMl2UukbKipuM3OM";
   const fileName = path.basename(pdfPath);
 
   const created = await drive.files.create({

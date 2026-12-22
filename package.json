@@ -8,7 +8,8 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "qr": "node src/qr-client.js",
-    "check": "node --check src/server.js src/qr-client.js src/pipeline.js src/whatsapp.js src/solver.js src/pdf.js src/drive.js"
+    "drive:auth": "node src/drive-auth.js",
+    "check": "node --check src/server.js src/qr-client.js src/pipeline.js src/whatsapp.js src/solver.js src/pdf.js src/drive.js src/drive-auth.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^6.7.16",
