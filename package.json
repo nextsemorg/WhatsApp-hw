@@ -1,0 +1,20 @@
+{
+  "name": "whatsapp-hw",
+  "version": "1.0.0",
+  "description": "NextSem automated 1-to-1 WhatsApp homework reader, AI solver, A4 PDF generator, and publisher via Meta WhatsApp Cloud API.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "check": "node --check src/server.js src/whatsapp.js src/solver.js src/pdf.js src/drive.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "nextsem-worksheet": "file:../worksheet.nextsem.online"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.1"
+  }
+}

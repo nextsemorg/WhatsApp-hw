@@ -1,17 +1,22 @@
-# WhatsApp-hw (NextSem Homework Automation)
+# WhatsApp-hw (NextSem 1-to-1 DM Homework Automation)
 
-Automated pipeline to read student/parent homework sent on **WhatsApp** (Images, PDFs, or Text), extract questions, generate accurate step-by-step answers, and publish them in NextSem's A4 Worksheet / Google Drive / Web format.
+Automated pipeline using **Official Meta WhatsApp Cloud API** to receive 1-to-1 student/parent homework (Text, Image, or PDF), solve it via Gemini Vision/Text API, render an **A4 Printable Solution Sheet** (Rule #25), and publish via Google Drive (`worksheet.nextsem@gmail.com`) + WhatsApp reply.
 
-## Planned Architecture
+## Files
+- `src/server.js` — Express webhook server (`GET /webhook` verify, `POST /webhook` 1-to-1 DM receiver).
+- `src/whatsapp.js` — Meta Graph API (`v21.0`) client for media download & 1-to-1 replies.
+- `src/solver.js` — Gemini Vision/Text homework extractor & step-by-step solver.
+- `src/pdf.js` — A4 Portrait (`16mm` left spiral margin) HTML + Playwright PDF generator.
+- `src/drive.js` — Google Drive upload hook (`worksheet.nextsem@gmail.com`, Rule #9 & #14).
 
-1. **Ingest (WhatsApp Reader)**
-   - **Option A (Recommended — Official & Safe):** WhatsApp Cloud API (Meta Webhook) or a dedicated Node.js listener (`@whiskeysockets/baileys` / `whatsapp-web.js` via QR scan on a secondary number).
-   - Downloads incoming homework media (`image/*`, `application/pdf`) + text caption into `inbox/<sender>/<timestamp>/`.
-2. **Parse & Solve (AI + OCR)**
-   - **Images / Handwritten Photos:** Vision / OCR extraction + question parsing.
-   - **PDFs:** Text + page-image extraction.
-   - **Answer Generation:** Step-by-step student-friendly solutions (with KaTeX math where needed, following NextSem A4 / Rule #25 & Rule #8 safety standards).
-3. **Publish & Deliver**
-   - **PDF Generation:** Render clean A4 Solution Sheet (NextSem Academy branding + QR code).
-   - **Storage (Rule #9 & #14):** Upload generated PDF to `worksheet.nextsem@gmail.com` Google Drive (`worksheets by NextSem`) — never commit PDFs to GitHub or Firebase Hosting.
-   - **Web / WhatsApp Delivery:** Publish link on `worksheet.nextsem.online` (or send Drive link / PDF back on WhatsApp + notify `nextsem.academy@gmail.com`).
+## Quick Start
+1. Copy `.env.example` to `.env` and fill `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, and `GEMINI_API_KEY`.
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Run locally:
+   ```bash
+   npm run dev
+   ```
+4. Expose port `3030` with `ngrok http 3030` (or deploy to Vercel/Cloud) and paste `<public-url>/webhook` in Meta Developer Dashboard -> WhatsApp -> Configuration -> Webhook.
