@@ -57,8 +57,10 @@ async function startQrClient() {
     for (const msg of messages) {
       if (!msg.message) continue;
       const jid = msg.key.remoteJid || "";
-      // Only handle 1-to-1 DMs (ignore groups @g.us and status broadcasts)
-      if (!jid.endsWith("@s.whatsapp.net")) continue;
+      // Only handle 1-to-1 DMs (both @s.whatsapp.net and @lid; ignore groups/status)
+      const isDirectChat =
+        jid.endsWith("@s.whatsapp.net") || jid.endsWith("@lid");
+      if (!isDirectChat) continue;
 
       // Allow self-testing ("Message Yourself") only when prefixed with #hw
       const m = msg.message;
@@ -81,8 +83,9 @@ async function startQrClient() {
 
 async function handleBaileysMessage(sock, msg) {
   const jid = msg.key.remoteJid;
-  const sender = jid.replace("@s.whatsapp.net", "");
+  const sender = jid.replace(/@(s\.whatsapp\.net|lid)$/, "");
   const m = msg.message;
+  console.log(`[Option A] Processing DM from ${sender} (fromMe=${Boolean(msg.key.fromMe)})`);
 
   const textBody = m.conversation || m.extendedTextMessage?.text || "";
   const imageMsg = m.imageMessage;
