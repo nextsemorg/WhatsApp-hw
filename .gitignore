@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+auth_info/
+sessions/
+.wwebjs_auth/
+.wwebjs_cache/
+inbox/
+output/
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.log
