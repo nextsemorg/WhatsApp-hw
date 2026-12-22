@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -36,10 +37,11 @@ async function findChrome() {
  * KaTeX math support, NS Academy header/footer) and exports a real PDF via local Chrome.
  */
 export async function generateSolutionPdf({ sender, solved, outputDir }) {
-  await fs.mkdir(outputDir, { recursive: true });
+  const absDir = path.resolve(outputDir);
+  await fs.mkdir(absDir, { recursive: true });
   const stamp = Date.now();
-  const htmlPath = path.join(outputDir, `worksheet-solution-${stamp}.html`);
-  const pdfPath = path.join(outputDir, `worksheet-solution-${stamp}.pdf`);
+  const htmlPath = path.join(absDir, `worksheet-solution-${stamp}.html`);
+  const pdfPath = path.join(absDir, `worksheet-solution-${stamp}.pdf`);
 
   const itemsHtml = (solved.items || [])
     .map(
@@ -205,14 +207,17 @@ export async function generateSolutionPdf({ sender, solved, outputDir }) {
   const chromePath = await findChrome();
   if (chromePath) {
     try {
+      const profileDir = path.join(os.tmpdir(), "nextsem-chrome-pdf");
       await execFileAsync(chromePath, [
         "--headless=new",
         "--disable-gpu",
         "--no-pdf-header-footer",
+        `--user-data-dir=${profileDir}`,
         "--virtual-time-budget=3000",
         `--print-to-pdf=${pdfPath}`,
         pathToFileURL(htmlPath).href,
       ]);
+      await fs.access(pdfPath);
       return { htmlPath, pdfPath };
     } catch (err) {
       console.warn("[PDF] Chrome headless failed:", err.message);
